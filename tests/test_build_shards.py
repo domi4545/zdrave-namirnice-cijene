@@ -29,7 +29,7 @@ class BuildShardsTest(unittest.TestCase):
         meta = json.loads((self.tmp / "v1" / "meta.json").read_text(encoding="utf-8"))
         self.assertEqual(meta["date"], "2026-12-12")
         self.assertEqual(meta["chains"]["konzum"], {"stores": 3, "barcodes": 2})
-        self.assertEqual(meta["chains"]["lidl"], {"stores": 2, "barcodes": 1})
+        self.assertEqual(meta["chains"]["lidl"], {"stores": 2, "barcodes": 1, "date": "2026-12-11"})
 
     def test_all_shards_written(self):
         self.assertEqual(len(list((self.tmp / "v1").glob("*.csv"))), 100)

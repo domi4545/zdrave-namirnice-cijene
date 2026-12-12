@@ -127,7 +127,11 @@ def build(day_dir: Path, out_dir: Path, date: str) -> dict:
             print(f"preskačem {chain_dir.name}: nema prices.csv", file=sys.stderr)
             continue
         summary, n_stores = summarize_chain(chain_dir)
-        meta["chains"][chain_dir.name] = {"stores": n_stores, "barcodes": len(summary)}
+        info = {"stores": n_stores, "barcodes": len(summary)}
+        day_file = chain_dir / "datum.txt"
+        if day_file.exists():
+            info["date"] = day_file.read_text(encoding="utf-8").strip()
+        meta["chains"][chain_dir.name] = info
         for bc, (lo, med, hi, n, pr) in summary.items():
             shards[shard_of(bc)].append((bc, chain_dir.name, lo, med, hi, n, pr))
 

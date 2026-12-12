@@ -51,17 +51,31 @@ jobs:
       - name: Instaliraj crawler
         working-directory: crawler-src
         run: uv sync --frozen --no-dev
+      # Neki lanci (npr. dm) ne objave cjenik svaki dan: tada se uzima najnoviji od zadnja 3 dana.
       - name: Preuzmi cjenike (${{ matrix.chain }})
         working-directory: crawler-src
-        run: uv run --no-dev -m crawler.cli.crawl "$GITHUB_WORKSPACE/out" -d "$DAN" -c "${{ matrix.chain }}" -z false -v info
+        run: |
+          CHAIN="${{ matrix.chain }}"
+          for BACK in 0 1 2; do
+            D=$(TZ=Europe/Zagreb date -d "$BACK days ago" +%F)
+            uv run --no-dev -m crawler.cli.crawl "$GITHUB_WORKSPACE/out" -d "$D" -c "$CHAIN" -z false -v info || true
+            if [ -f "$GITHUB_WORKSPACE/out/$D/$CHAIN/prices.csv" ]; then
+              mkdir -p "$GITHUB_WORKSPACE/lanac"
+              mv "$GITHUB_WORKSPACE/out/$D/$CHAIN" "$GITHUB_WORKSPACE/lanac/$CHAIN"
+              echo "$D" > "$GITHUB_WORKSPACE/lanac/$CHAIN/datum.txt"
+              exit 0
+            fi
+          done
+          echo "::error::$CHAIN: nema cjenika za zadnja 3 dana"
+          exit 1
       - name: Provjeri rezultat
         run: |
-          ls -la "out/$DAN/${{ matrix.chain }}"
-          wc -l "out/$DAN/${{ matrix.chain }}"/*.csv
+          cat "lanac/${{ matrix.chain }}/datum.txt"
+          wc -l "lanac/${{ matrix.chain }}"/*.csv
       - uses: actions/upload-artifact@v4
         with:
           name: lanac-${{ matrix.chain }}
-          path: out/${{ env.DAN }}/${{ matrix.chain }}
+          path: lanac/${{ matrix.chain }}
           retention-days: 2
 
   publish:
