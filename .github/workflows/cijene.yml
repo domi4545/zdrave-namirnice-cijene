@@ -1,0 +1,100 @@
+name: Dnevne cijene
+
+# Svaki dan preuzme službene cjenike (NN 101/2026, objava do 8:00) i objavi
+# sažete datoteke po barkodu na grani "cijene". Aplikacija ih čita s
+# https://raw.githubusercontent.com/<repo>/cijene/v1/NN.csv
+on:
+  schedule:
+    - cron: "30 7 * * *"   # 08:30 zimi / 09:30 ljeti po hrvatskom vremenu
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cijene
+  cancel-in-progress: false
+
+env:
+  # Crawler: github.com/senko/cijene-api (AGPL-3.0), koristi se nepromijenjen na zaključanoj verziji.
+  CIJENE_API_REF: 5f035a1b2a1813ad06035a8d52f0822633c97a89
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v
+
+  crawl:
+    needs: test
+    # Privatni repozitorij ima ograničene besplatne minute: dnevno pokretanje samo kad je javan.
+    if: github.event_name != 'schedule' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        chain: [konzum, lidl, spar, kaufland, plodine, studenac, tommy, eurospin, dm, ktc]
+    steps:
+      - name: Datum po hrvatskom vremenu
+        run: echo "DAN=$(TZ=Europe/Zagreb date +%F)" >> "$GITHUB_ENV"
+      - name: Preuzmi crawler
+        run: |
+          git init -q crawler-src
+          cd crawler-src
+          git fetch -q --depth 1 https://github.com/senko/cijene-api.git "$CIJENE_API_REF"
+          git checkout -q FETCH_HEAD
+      - uses: astral-sh/setup-uv@v6
+      - name: Instaliraj crawler
+        working-directory: crawler-src
+        run: uv sync --frozen --no-dev
+      - name: Preuzmi cjenike (${{ matrix.chain }})
+        working-directory: crawler-src
+        run: uv run --no-dev -m crawler.cli.crawl "$GITHUB_WORKSPACE/out" -d "$DAN" -c "${{ matrix.chain }}" -z false -v info
+      - name: Provjeri rezultat
+        run: |
+          ls -la "out/$DAN/${{ matrix.chain }}"
+          wc -l "out/$DAN/${{ matrix.chain }}"/*.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lanac-${{ matrix.chain }}
+          path: out/${{ env.DAN }}/${{ matrix.chain }}
+          retention-days: 2
+
+  publish:
+    needs: crawl
+    if: ${{ !cancelled() && needs.crawl.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Datum po hrvatskom vremenu
+        run: echo "DAN=$(TZ=Europe/Zagreb date +%F)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lanac-*
+          path: dl
+      - name: Složi mape po lancu
+        run: |
+          mkdir -p "dan/$DAN"
+          for d in dl/lanac-*; do
+            [ -f "$d/prices.csv" ] || continue
+            mv "$d" "dan/$DAN/${d#dl/lanac-}"
+          done
+          ls "dan/$DAN"
+      - name: Sažmi po barkodu
+        run: python3 scripts/build_shards.py "dan/$DAN" objava
+      - name: Objavi na grani cijene
+        run: |
+          cd objava
+          cp ../README.md .
+          git init -q -b cijene
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Cijene za $DAN"
+          # Grana se svaki dan prepiše, pa repozitorij ne raste.
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" cijene
+          cat v1/meta.json
