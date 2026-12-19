@@ -1,0 +1,56 @@
+{
+ "date": "2026-12-19",
+ "format": "v1",
+ "chains": {
+  "dm": {
+   "stores": 1,
+   "barcodes": 21921,
+   "date": "2026-12-18"
+  },
+  "eurospin": {
+   "stores": 45,
+   "barcodes": 3062,
+   "date": "2026-12-19"
+  },
+  "kaufland": {
+   "stores": 53,
+   "barcodes": 37260,
+   "date": "2026-12-19"
+  },
+  "konzum": {
+   "stores": 570,
+   "barcodes": 46065,
+   "date": "2026-12-19"
+  },
+  "ktc": {
+   "stores": 35,
+   "barcodes": 45382,
+   "date": "2026-12-19"
+  },
+  "lidl": {
+   "stores": 118,
+   "barcodes": 13413,
+   "date": "2026-12-19"
+  },
+  "plodine": {
+   "stores": 154,
+   "barcodes": 58071,
+   "date": "2026-12-17"
+  },
+  "spar": {
+   "stores": 145,
+   "barcodes": 42898,
+   "date": "2026-12-19"
+  },
+  "studenac": {
+   "stores": 1049,
+   "barcodes": 30934,
+   "date": "2026-12-19"
+  },
+  "tommy": {
+   "stores": 267,
+   "barcodes": 23108,
+   "date": "2026-12-19"
+  }
+ }
+}
